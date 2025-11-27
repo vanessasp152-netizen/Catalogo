@@ -1,16 +1,185 @@
-
-<!DOCTYPE html>
-<html>
+<!doctype html>
+<html lang="es">
 <head>
-<meta charset="UTF-8">
-<title>Catálogo Leslie Shop</title>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Catálogo Navideño — Leslie Shop</title>
+<style>
+:root{
+  --bg:#05331f;
+  --card:#071d14;
+  --accent:#c32b2b;
+  --accent-2:#d4a017;
+  --muted:#cfe7d4;
+  --glass: rgba(255,255,255,0.04);
+  --shadow: 0 6px 18px rgba(0,0,0,0.45);
+  --radius:16px;
+}
+*{box-sizing:border-box;font-family:Inter,system-ui,Segoe UI,Arial,sans-serif;color:var(--muted)}
+body{margin:0;background:linear-gradient(180deg,var(--bg) 0%, #0b2f20 60%);min-height:100vh;padding:28px;}
+header{display:flex;align-items:center;gap:18px;justify-content:space-between;margin-bottom:22px}
+.brand{display:flex;gap:14px;align-items:center}
+.logo{width:72px;height:72px;border-radius:14px;background:linear-gradient(135deg,var(--accent) 0%, #ff8b8b 100%);display:flex;align-items:center;justify-content:center;box-shadow:0 6px 20px rgba(195,43,43,0.28);font-weight:700;color:white;font-size:20px}
+h1{margin:0;font-size:28px}
+.tag{color:#ffe9b5;font-size:13px;margin-top:6px}
+.controls{display:flex;gap:10px;align-items:center}
+.search{padding:10px 12px;border-radius:12px;border:none;min-width:220px;background:var(--glass);color:var(--muted);box-shadow:inset 0 1px 0 rgba(255,255,255,0.02)}
+.filter-btn{background:rgba(255,255,255,0.06);border:none;padding:10px;border-radius:10px;color:var(--muted)}
+
+.categories{display:flex;gap:8px;margin:18px 0 12px;flex-wrap:wrap}
+.cat{background:rgba(0,0,0,0.15);padding:8px 12px;border-radius:12px;cursor:pointer;border:1px solid rgba(255,255,255,0.03)}
+
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:20px;margin-top:10px}
+.card{background:linear-gradient(180deg,var(--card), rgba(7,29,20,0.85));padding:14px;border-radius:14px;box-shadow:var(--shadow);border:1px solid rgba(255,255,255,0.03);display:flex;flex-direction:column;gap:10px;position:relative}
+.card img{width:100%;height:220px;object-fit:contain;background:white;border-radius:10px;padding:10px}
+.price{font-weight:700;color:var(--accent);font-size:18px}
+.name{font-weight:700;color:#fff;margin:0}
+.desc{font-size:13px;color:#cfe7d4;opacity:0.95}
+.meta{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.buy{background:linear-gradient(90deg,var(--accent) 0%,var(--accent-2) 100%);color:white;border:none;padding:10px 12px;border-radius:10px;cursor:pointer;box-shadow:0 6px 20px rgba(212,160,23,0.18)}
+.badge{position:absolute;right:12px;top:12px;background:var(--accent-2);color:#08120a;padding:6px 8px;border-radius:10px;font-weight:700;font-size:12px}
+
+.footer{margin-top:30px;color:#d8eedd;font-size:13px}
+
+/* responsive tweaks */
+@media (max-width:600px){.brand h1{font-size:20px}.card img{height:160px} .search{min-width:140px}}
+</style>
 </head>
 <body>
-<h1>Catálogo Leslie Shop</h1>
+<header>
+  <div class="brand">
+    <div class="logo">LS</div>
+    <div>
+      <h1>Catálogo Oficial — Leslie Shop</h1>
+      <div class="tag">Edición Navideña • Precios actualizados • Escríbeme para comprar 🎄</div>
+    </div>
+  </div>
+  <div class="controls">
+    <input id="search" class="search" placeholder="Buscar producto..." />
+    <button id="reset" class="filter-btn">Reset</button>
+  </div>
+</header>
+
+<nav class="categories" aria-label="categorías">
+  <div class="cat" data-cat="Todos">Todos</div>
+  <div class="cat" data-cat="Navidad">Navidad</div>
+  <div class="cat" data-cat="Hogar">Hogar</div>
+  <div class="cat" data-cat="Mascotas">Mascotas</div>
+  <div class="cat" data-cat="Ropa">Ropa</div>
+  <div class="cat" data-cat="Electrónicos">Electrónicos</div>
+</nav>
+
+<section>
+  <div id="grid" class="grid"></div>
+</section>
+
+<div class="footer">
+  <div>Cómo comprar: Haz clic en <strong>Escríbeme</strong> y te conecta directamente a mi Messenger (o WhatsApp si no has configurado Messenger). Reemplaza <code>MESSENGER_ID</code> y <code>WHATSAPP_NUMBER</code> en el archivo para que el botón abra tu chat.</div>
+  <div style="margin-top:8px">Instrucciones rápidas: sube los archivos <code>index.html</code>, <code>productos.json</code> y las imágenes al mismo repositorio en GitHub Pages (root) y activa Pages en Settings → Branch: main → /root.</div>
+</div>
+
 <script>
-fetch('productos.json').then(r=>r.json()).then(data=>{
- document.body.insertAdjacentHTML('beforeend', JSON.stringify(data));
+// === CONFIG - reemplaza con tu identificador de Messenger o deja vacío para usar WhatsApp ===
+const MESSENGER_ID = ""; // ej: 'leslieshop'  (tu usuario de m.me o el id de página)
+const WHATSAPP_NUMBER = ""; // ej: '50212345678' sin el +
+// ======================================================================================
+
+// helper to create messenger / wa link
+function purchaseLink(product){
+  const ref = encodeURIComponent(product.name + " (ID:"+product.id+")");
+  if(MESSENGER_ID && MESSENGER_ID.trim() !== ""){
+    // usar m.me link (abre app o web messenger)
+    return "https://m.me/" + encodeURIComponent(MESSENGER_ID) + "?ref=" + encodeURIComponent("product-"+product.id);
+  }
+  // fallback a WhatsApp (si el usuario no configuró messenger id)
+  if(WHATSAPP_NUMBER && WHATSAPP_NUMBER.trim() !== ""){
+    return "https://wa.me/" + encodeURIComponent(WHATSAPP_NUMBER) + "?text=" + encodeURIComponent("Hola, quiero comprar: " + product.name + " (ID:"+product.id+"). ¿Está disponible?");
+  }
+  // si no hay nada configurado, abrir messenger web sin page id (pedirá iniciar sesión)
+  return "https://www.messenger.com/";
+}
+
+function createCard(p){
+  const card = document.createElement('article');
+  card.className = 'card';
+  if(p.category && p.category.toLowerCase().includes('nav')){
+    const b = document.createElement('div'); b.className='badge'; b.textContent='Navidad'; card.appendChild(b);
+  }
+  const img = document.createElement('img');
+  img.src = p.image;
+  img.alt = p.name;
+  card.appendChild(img);
+  const name = document.createElement('h3'); name.className='name'; name.textContent = p.name; card.appendChild(name);
+  const desc = document.createElement('div'); desc.className='desc'; desc.textContent = p.desc; card.appendChild(desc);
+  const meta = document.createElement('div'); meta.className='meta';
+  const price = document.createElement('div'); price.className='price'; price.textContent = 'Q' + p.price;
+  const buy = document.createElement('button'); buy.className='buy'; buy.textContent='Escríbeme';
+  buy.onclick = ()=> window.open(purchaseLink(p), '_blank');
+  meta.appendChild(price); meta.appendChild(buy);
+  card.appendChild(meta);
+  return card;
+}
+
+let PRODUCTS = [];
+
+function renderGrid(list){
+  const grid = document.getElementById('grid');
+  grid.innerHTML='';
+  if(list.length===0){
+    grid.innerHTML = '<div style="color:#f4e7e7;padding:20px;background:rgba(0,0,0,0.12);border-radius:12px">No hay productos que coincidan.</div>';
+    return;
+  }
+  list.forEach(p=> grid.appendChild(createCard(p)));
+}
+
+function applyFilters(){
+  const q = document.getElementById('search').value.trim().toLowerCase();
+  const activeCat = document.querySelector('.cat.active');
+  let filtered = PRODUCTS.slice();
+  if(activeCat && activeCat.dataset.cat !== 'Todos'){
+    filtered = filtered.filter(p=> p.category && p.category.toLowerCase() === activeCat.dataset.cat.toLowerCase());
+  }
+  if(q){
+    filtered = filtered.filter(p=> (p.name+p.desc+p.category).toLowerCase().includes(q));
+  }
+  renderGrid(filtered);
+}
+
+// load products
+fetch('productos.json')
+.then(r=>{
+  if(!r.ok) throw new Error('No se pudo cargar productos.json');
+  return r.json();
+})
+.then(data=>{
+  PRODUCTS = data;
+  // if images are local files, ensure correct path: (they are in same folder)
+  PRODUCTS = PRODUCTS.map(p=> {
+    if(!p.image) p.image='arnes.png';
+    return p;
+  });
+  renderGrid(PRODUCTS);
+})
+.catch(err=>{
+  document.getElementById('grid').innerHTML = '<div style="color:#ffd6d6;padding:20px;background:rgba(0,0,0,0.12);border-radius:12px">Error cargando productos: '+err.message+'</div>';
 });
+
+// ui events
+document.getElementById('search').addEventListener('input', applyFilters);
+document.querySelectorAll('.cat').forEach(c=> c.addEventListener('click', e=>{
+  document.querySelectorAll('.cat').forEach(x=> x.classList.remove('active'));
+  e.currentTarget.classList.add('active');
+  applyFilters();
+}));
+document.getElementById('reset').addEventListener('click', ()=>{
+  document.getElementById('search').value='';
+  document.querySelectorAll('.cat').forEach(x=> x.classList.remove('active'));
+  document.querySelector('.cat[data-cat="Todos"]').classList.add('active');
+  renderGrid(PRODUCTS);
+});
+
+// default active Todos
+document.querySelector('.cat[data-cat="Todos"]').classList.add('active');
 </script>
 </body>
 </html>
